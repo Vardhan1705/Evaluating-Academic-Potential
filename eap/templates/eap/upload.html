@@ -1,0 +1,66 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Upload CSV — EAP</title>
+    <style>
+      body { font-family: Arial, sans-serif; margin: 2rem; }
+      label { display:block; margin: .5rem 0 .2rem; }
+      input[type=text], input[type=file] { width: 100%; max-width: 480px; }
+      .btn { margin-top: .8rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Upload CSV for Training</h1>
+    <p>Choose a CSV file. By default the server will use the last column as the target (label). If your target column has a different name, enter it below.</p>
+    <form id="upload-form" action="/api/eap/datasets/upload/" method="post" enctype="multipart/form-data">
+      <label for="file">CSV file</label>
+      <input type="file" id="file" name="file" accept=".csv" required />
+
+      <label for="label">Label column name (optional)</label>
+      <input type="text" id="label" name="label" placeholder="e.g. target" />
+
+      <button class="btn" type="submit">Upload and Train</button>
+    </form>
+
+    <div id="uploadResult" style="margin-top:1rem; max-width:680px;"></div>
+
+    <p style="margin-top:1.2rem;"><a href="/api/eap/test/">Back to interactive test page</a></p>
+
+    <script>
+      // show chosen filename and submit via AJAX so browser doesn't navigate to raw JSON
+      const fileInput = document.getElementById('file');
+      const form = document.getElementById('upload-form');
+      const resultBox = document.getElementById('uploadResult');
+
+      fileInput.addEventListener('change', () => {
+        const btn = document.querySelector('.btn');
+        if (fileInput.files && fileInput.files.length) {
+          btn.textContent = 'Upload and Train: ' + fileInput.files[0].name;
+        } else {
+          btn.textContent = 'Upload and Train';
+        }
+      });
+
+      form.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        resultBox.innerHTML = 'Uploading and training — this may take a few seconds...';
+
+        const fd = new FormData(form);
+
+        try {
+          const res = await fetch(form.action, { method: 'POST', body: fd });
+          const data = await res.json();
+
+          if (res.ok) {
+            resultBox.innerHTML = `<div style="padding:1rem;background:#e6fffa;border-left:4px solid #38b2ac;border-radius:4px;"><strong>Training completed</strong><br>Accuracy: ${ (data.accuracy*100).toFixed(1) }%<br>Model: ${ data.model_version || data.model_path }</div>`;
+          } else {
+            resultBox.innerHTML = `<div style="padding:1rem;background:#fff5f5;border-left:4px solid #f56565;border-radius:4px;"><strong>Error:</strong> ${ data.error || 'unknown' }<br>${ data.details ? `<pre>${ data.details }</pre>` : '' }</div>`;
+          }
+        } catch (err) {
+          resultBox.innerHTML = `<div style="padding:1rem;background:#fff5f5;border-left:4px solid #f56565;border-radius:4px;"><strong>Network error</strong>: ${ err.message }</div>`;
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test EAP API</title>
+    <style>
+        body {
+            font-family: -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu;
+            line-height: 1.6;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 2rem;
+            background: #f8fafc;
+        }
+        .container {
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+        }
+        h1 { color: #2c5282; margin-top: 0; }
+        .feature-inputs {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        .feature-input {
+            display: flex;
+            flex-direction: column;
+        }
+        label {
+            font-size: 0.9em;
+            color: #4a5568;
+            margin-bottom: 0.3rem;
+        }
+        input[type="number"] {
+            padding: 0.5rem;
+            border: 1px solid #e2e8f0;
+            border-radius: 4px;
+            width: 100%;
+        }
+        button {
+            background: #4299e1;
+            color: white;
+            border: none;
+            padding: 0.8rem 2rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        button:hover {
+            background: #3182ce;
+        }
+        button[type="button"] {
+            background: #48bb78;
+        }
+        button[type="button"]:hover {
+            background: #38a169;
+        }
+        .result {
+            margin-top: 2rem;
+            padding: 1rem;
+            background: #ebf8ff;
+            border-radius: 4px;
+            border-left: 4px solid #4299e1;
+        }
+        .error {
+            background: #fff5f5;
+            border-left-color: #f56565;
+        }
+        #trainStatus {
+            margin-bottom: 1rem;
+            padding: 0.5rem;
+            border-radius: 4px;
+        }
+        .trained {
+            background: #c6f6d5;
+            color: #276749;
+        }
+        .untrained {
+            background: #fed7d7;
+            color: #c53030;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Test Academic Potential API</h1>
+        
+        <div id="trainStatus"></div>
+
+        <h2>Train Model</h2>
+        <p>First, train the model with synthetic data:</p>
+    <button type="button" onclick="trainModel()">Train Model</button>
+    <a href="/api/eap/datasets/upload_ui/" style="margin-left:1rem; text-decoration:none"><button type="button">Upload CSV & Train</button></a>
+
+        <h2>Make Prediction</h2>
+        <p>Enter 6 feature values (between 0 and 1) to get a prediction:</p>
+        <form id="predictForm" onsubmit="predict(event)">
+            <div class="feature-inputs">
+                <div class="feature-input">
+                    <label for="f1">Feature 1</label>
+                    <input type="number" id="f1" step="0.1" min="0" max="1" value="0.1" required>
+                </div>
+                <div class="feature-input">
+                    <label for="f2">Feature 2</label>
+                    <input type="number" id="f2" step="0.1" min="0" max="1" value="0.2" required>
+                </div>
+                <div class="feature-input">
+                    <label for="f3">Feature 3</label>
+                    <input type="number" id="f3" step="0.1" min="0" max="1" value="0.3" required>
+                </div>
+                <div class="feature-input">
+                    <label for="f4">Feature 4</label>
+                    <input type="number" id="f4" step="0.1" min="0" max="1" value="0.4" required>
+                </div>
+                <div class="feature-input">
+                    <label for="f5">Feature 5</label>
+                    <input type="number" id="f5" step="0.1" min="0" max="1" value="0.5" required>
+                </div>
+                <div class="feature-input">
+                    <label for="f6">Feature 6</label>
+                    <input type="number" id="f6" step="0.1" min="0" max="1" value="0.6" required>
+                </div>
+            </div>
+            <button type="submit">Get Prediction</button>
+        </form>
+
+        <div id="result"></div>
+    </div>
+
+    <script>
+        // Check model status on page load
+        checkModelStatus();
+
+        function checkModelStatus() {
+            fetch('/api/eap/status/')
+                .then(response => response.json())
+                .then(data => {
+                    const status = document.getElementById('trainStatus');
+                    if (data.model_exists) {
+                        status.textContent = '✅ Model is trained and ready';
+                        status.className = 'trained';
+                    } else {
+                        status.textContent = '❌ Model needs to be trained';
+                        status.className = 'untrained';
+                    }
+                });
+        }
+
+        function trainModel() {
+            fetch('/api/eap/train/', { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    const result = document.getElementById('result');
+                    result.innerHTML = `
+                        <div class="result">
+                            <strong>Training Complete!</strong><br>
+                            Accuracy: ${(data.accuracy * 100).toFixed(1)}%
+                        </div>
+                    `;
+                    checkModelStatus();
+                })
+                .catch(error => {
+                    document.getElementById('result').innerHTML = `
+                        <div class="result error">
+                            <strong>Error:</strong> ${error.message}
+                        </div>
+                    `;
+                });
+        }
+
+        function predict(event) {
+            event.preventDefault();
+            const features = [1,2,3,4,5,6].map(i => 
+                parseFloat(document.getElementById(`f${i}`).value)
+            );
+            
+            fetch('/api/eap/predict/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ features })
+            })
+            .then(response => response.json())
+            .then(data => {
+                const result = document.getElementById('result');
+                if (data.error) {
+                    result.innerHTML = `
+                        <div class="result error">
+                            <strong>Error:</strong> ${data.error}
+                            ${data.hint ? `<br>${data.hint}` : ''}
+                        </div>
+                    `;
+                } else {
+                    result.innerHTML = `
+                        <div class="result">
+                            <strong>Prediction:</strong> ${data.prediction[0]}<br>
+                            ${data.probability ? `<strong>Probability:</strong> ${data.probability[0].map(p => (p*100).toFixed(1) + '%').join(' / ')}` : ''}
+                        </div>
+                    `;
+                }
+            })
+            .catch(error => {
+                document.getElementById('result').innerHTML = `
+                    <div class="result error">
+                        <strong>Error:</strong> ${error.message}
+                    </div>
+                `;
+            });
+        }
+    </script>
+</body>
+</html>
